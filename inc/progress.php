@@ -208,6 +208,24 @@ function feedback_list(int $cid, string $month, array $me): array
 
 /* ---------- dashboard ---------- */
 
+/** Read-only task preview using the same outcome/skip rules as the tracker. */
+function dashboard_task_preview(array $node,array $statuses,array $values): array
+{
+    $children=$node['children']??[];$saved=$values[$node['key']]??[];
+    if($children && !task_has_metric($node)){
+        $active=0;$sum=0.0;$done=0;$started=false;
+        foreach(task_progress_items($children) as $item){$p=item_progress($item,$values[$item['key']]['value']??null,$statuses[$item['key']]??'todo');if($p['status']==='sk')continue;$active++;$sum+=$p['percent'];if($p['status']==='cp')$done++;if($p['status']!=='todo')$started=true;}
+        $complete=!$active||$active===$done;$p=['status'=>$complete?'cp':($started?'ip':'todo'),'percent'=>$active?$sum/$active:100.0];
+    }else $p=item_progress($node,$saved['value']??null,$statuses[$node['key']]??'todo');
+    return ['key'=>$node['key'],'title'=>$node['t']??'','type'=>$node['type']??'check','target'=>$node['target']??'','current'=>$saved['value']??null,'status'=>$p['status'],'percent'=>progress_percent((float)$p['percent'],$p['status']==='cp'),'children'=>array_map(static fn($child)=>dashboard_task_preview($child,$statuses,$values),$children)];
+}
+function dashboard_monthly_path(int $cid,string $month,array $statuses,array $values): array
+{
+    $phases=monthly_path(creator_plan($cid)['phases'],creator_board($cid,$month));$out=[];
+    foreach($phases as $phase){$p=dashboard_task_preview(['key'=>$phase['key'],'children'=>$phase['miles']],$statuses,$values);$out[]=['key'=>$phase['key'],'title'=>$phase['name'],'percent'=>$p['percent'],'status'=>$p['status'],'tasks'=>$p['children']];}
+    return $out;
+}
+
 function dashboard_data(string $month): array
 {
     $creators = q("SELECT id, name, email, is_active, handle, niche, start_month FROM users WHERE role='creator' ORDER BY name")->fetchAll();
@@ -272,6 +290,7 @@ function dashboard_data(string $month): array
             'active'       => $active,
             'phases'       => $prog['phases'],
             'socials'      => social_dashboard_data($cid),
+            'monthlyPath' => dashboard_monthly_path($cid,$month,$map,$values),
             'goals'        => creator_goal_progress($cid, $month, $entry, $values),
             'overall'      => $prog['overall'],
             'current'      => $prog['current'],

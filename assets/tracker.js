@@ -365,6 +365,14 @@
       }
     };
   }
+  function openLinkedTask(){
+    var id;try{id=decodeURIComponent(location.hash.slice(1));}catch(e){return;}if(!id.startsWith('task-'))return;
+    var task=document.getElementById(id);if(!task)return;var phase=task.closest('.phase');if(!phase)return;var expand=phase.querySelector('.phase-expand');if(expand.getAttribute('aria-expanded')!=='true')expand.click();
+    for(var ancestor=task.parentElement;ancestor&&ancestor!==phase;ancestor=ancestor.parentElement)if(ancestor.tagName==='DETAILS')ancestor.open=true;
+    var detail=task.querySelector('details');if(detail)detail.open=true;
+    requestAnimationFrame(function(){task.scrollIntoView({block:'center',behavior:'smooth'});});
+  }
+  window.addEventListener('hashchange',openLinkedTask);
   function autosize(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(320, ta.scrollHeight + 2) + 'px'; }
 
   /* ---------- feedback thread ---------- */
@@ -535,5 +543,5 @@
   }
 
   renderRing(); renderInherit(); renderGoals(); renderEntryMeta(); renderEntry();
-  renderStepper(); renderPhases(); renderThread(); renderCharts(); renderTable(); renderFeed(); subnav();
+  renderStepper(); renderPhases(); renderThread(); renderCharts(); renderTable(); renderFeed(); subnav(); openLinkedTask();
 })();

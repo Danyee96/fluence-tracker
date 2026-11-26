@@ -123,6 +123,22 @@
       (!compact ? '<p class="hint">Public counts reported by the provider; some platforms round or hide counts. Syncs run on the configured schedule. Refreshes are limited to once per hour per profile.</p>' : '') + '</div>';
   }
 
+  function monthlyUrl(cr, key) { return 'creator.php?id='+cr.id+'&view=monthly&m='+encodeURIComponent(D.month)+(key?'#task-'+encodeURIComponent(key):'#path'); }
+  function previewTasks(cr, tasks) {
+    var labels={todo:'To do',ip:'In progress',cp:'Complete',sk:'Skipped'};
+    return '<ul class="dash-path-tasks">'+tasks.map(function(task){
+      var badge='<span class="dash-task-status '+esc(task.status)+'">'+esc(labels[task.status]||'To do')+' · '+task.percent+'%</span>';
+      var result=(task.type==='number'||task.type==='money')?'<small class="dash-task-result">'+goalValue(task.type,task.current)+(task.target!==''?' / '+goalValue(task.type,task.target):'')+'</small>':'';
+      return '<li>'+(task.children.length?'<details class="dash-task-group"><summary><span>'+esc(task.title)+'</span>'+badge+I('chevron')+'</summary>'+result+previewTasks(cr,task.children)+'<a class="dash-task-open" href="'+esc(monthlyUrl(cr,task.key))+'">Open step '+I('external')+'</a></details>':'<div class="dash-task-leaf"><a href="'+esc(monthlyUrl(cr,task.key))+'">'+esc(task.title)+'</a>'+badge+'</div>'+result)+'</li>';
+    }).join('')+'</ul>';
+  }
+  function pathHtml(cr) {
+    return (cr.monthlyPath||[]).map(function(phase){return '<details class="dash-phase"><summary><span>'+esc(phase.title)+'</span><b>'+phase.percent+'%</b>'+I('chevron')+'</summary>'+(phase.tasks.length?previewTasks(cr,phase.tasks):'<p class="hint">No tasks in this phase.</p>')+'</details>';}).join('')||'<p class="hint">No Path steps selected for this month.</p>';
+  }
+  function cardSection(key, title, icon, value, body) {
+    return '<details class="dashboard-card-section" data-section="'+key+'"><summary>'+I(icon)+'<span>'+esc(title)+'</span><small>'+esc(value)+'</small>'+I('chevron')+'</summary><div class="dashboard-card-section-body">'+body+'</div></details>';
+  }
+
   function renderGrid() {
     var f = FILTERS.find(function (x) { return x.k === state.filter; }) || FILTERS[0];
     var shown = sorted(list.filter(function (c) {
@@ -146,14 +162,14 @@
         shown.map(function (cr) {
           var i = list.indexOf(cr);
           return '<tr data-i="' + i + '" data-url="' + esc(cr.url) + '" tabindex="0" class="' + (cr.active ? '' : 'off') + '"><td><div class="who-cell">' + U.avatar(cr.initials, cr.hue, 'sm') + '<div><b><a class="creator-row-link" href="' + esc(cr.url) + '">' + esc(cr.name) + '</a></b><small>' + sub(cr) + '</small></div>' + tag(cr) + '</div></td>' +
-            '<td><span class="phpill ' + tone(cr) + '">' + esc(cr.current.label) + '</span></td>' +
+            '<td>'+cardSection('path','Path & tasks','target',cr.overall+'%',pathHtml(cr))+'</td>' +
             '<td><div class="prog-cell">' + segbar(cr) + '<b>' + cr.overall + '%</b></div></td>' +
             '<td class="dash-goals-cell">' + goalsHtml(cr, true) + '</td>' +
             '<td class="n">' + U.money(cr.rev) + '</td><td class="n ' + sgc(cr.subGrowth) + '">' + U.growth(cr.subGrowth) + '</td>' +
             '<td>' + esc(cr.lastMeeting || '—') + '</td><td class="muted">' + esc(cr.updatedAgo || '—') + '</td></tr>';
         }).join('') + '</tbody></table></div>';
       box.querySelectorAll('tr[data-i]').forEach(function (tr) {
-        tr.addEventListener('click', function (event) { if (!event.target.closest('a,button,form,input,select')) location.href = this.dataset.url; });
+        tr.addEventListener('click', function (event) { if (!event.target.closest('a,button,form,input,select,textarea,summary,details')) location.href = this.dataset.url; });
         tr.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target === this) location.href = this.dataset.url; });
       });
       return;
@@ -162,17 +178,18 @@
     box.className = 'grid';
     box.innerHTML = shown.map(function (cr) {
       var k = tone(cr), i = list.indexOf(cr);
-      return '<a href="' + esc(cr.url) + '" class="card' + (cr.active ? '' : ' off') + (needs(cr) ? ' needs' : '') + '" data-i="' + i + '">' +
-        '<div class="card-top">' + U.avatar(cr.initials, cr.hue) + '<div class="ct"><span class="cname">' + esc(cr.name) + '</span><span class="csub">' + sub(cr) + '</span></div>' + tag(cr) + '</div>' +
-        '<div class="phrow"><span class="phpill ' + k + '">' + esc(cr.current.label) + '</span><span class="pct">' + cr.overall + '<small>%</small></span></div>' +
-        segbar(cr) +
-        '<div class="stats">' + statsHtml(cr) + '</div>' +
-        goalsHtml(cr, true) + socialsHtml(cr, true) +
-        '<div class="card-spark"><span class="sl">Revenue · 6 mo</span>' + U.spark(cr.spark, 220, 34, '#22d3ee') + '</div>' +
-        '<div class="card-foot"><span>' + I('clock') + (cr.updatedAgo ? 'Updated ' + esc(cr.updatedAgo) : 'No activity yet') + '</span>' +
-        (cr.feedback ? '<span>' + I('chat') + cr.feedback + '</span>' : '') +
-        (cr.programMonth ? '<span class="pm">Mo ' + cr.programMonth + '</span>' : '') + '</div></a>';
+      var goals=cr.goals||[],complete=goals.filter(function(g){return g.status==='cp';}).length;
+      return '<article class="card dashboard-creator-card' + (cr.active ? '' : ' off') + (needs(cr) ? ' needs' : '') + '" data-i="' + i + '">' +
+        '<a class="card-top card-profile-link" href="'+esc(cr.url)+'">' + U.avatar(cr.initials, cr.hue) + '<span class="ct"><span class="cname">' + esc(cr.name) + '</span><span class="csub">' + sub(cr) + '</span></span>' + tag(cr) + '</a>' +
+        '<div class="phrow"><span class="phpill ' + k + '">' + esc(cr.current.label) + '</span><span class="pct">' + cr.overall + '<small>%</small></span></div>' + segbar(cr) +
+        '<div class="dashboard-card-sections">'+
+        cardSection('numbers',D.monthName+' numbers','dollar',U.money(cr.rev),'<div class="stats">'+statsHtml(cr)+'</div><div class="card-spark"><span class="sl">Revenue · 6 mo</span>'+U.spark(cr.spark,220,34,'#22d3ee')+'</div>')+
+        cardSection('goals','Destination goals','target',complete+'/'+goals.length+' complete',goalsHtml(cr,false))+
+        cardSection('path','Path & tasks','layers',(cr.monthlyPath||[]).length+((cr.monthlyPath||[]).length===1?' phase':' phases'),pathHtml(cr))+
+        cardSection('socials','Social analytics','trend',(cr.socials||[]).length+' profiles',socialsHtml(cr,true))+'</div>'+
+        '<div class="card-foot"><span>'+I('clock')+(cr.updatedAgo?'Updated '+esc(cr.updatedAgo):'No activity yet')+'</span><a href="'+esc(cr.url)+'">Open tracker '+I('arrow')+'</a></div></article>';
     }).join('');
+    box.querySelectorAll('.dashboard-creator-card').forEach(function(card){card.addEventListener('click',function(event){if(!event.target.closest('a,button,input,select,textarea,summary,details'))location.href=list[+card.dataset.i].url;});});
   }
 
   /* ---------- activity feed ---------- */
