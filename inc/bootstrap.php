@@ -45,4 +45,4 @@ require __DIR__ . '/assistant.php';
 require __DIR__ . '/layout.php';
 require __DIR__ . '/social-layout.php';
 
-ensure_schema();
+if (!defined('FL_MASTER_READ')) ensure_schema();

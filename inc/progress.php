@@ -121,6 +121,7 @@ function get_goals(int $cid): array
 {
     $sql = 'SELECT target_revenue, target_subs, target_streams FROM creator_goals WHERE creator_id=?';
     $g = q($sql, [$cid])->fetch();
+    if (!$g && defined('FL_MASTER_READ')) return ['target_revenue'=>10000.0, 'target_subs'=>100000.0, 'target_streams'=>3.0];
     if (!$g) {
         upsert('creator_goals', ['creator_id'], ['creator_id' => $cid, 'updated_at' => now()]);
         $g = q($sql, [$cid])->fetch();

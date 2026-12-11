@@ -22,6 +22,9 @@ return [
     // Super Admin account settings can store a private key and enable live access.
     'grok' => ['enabled'=>false, 'allow_remote'=>false, 'api_key'=>'', 'model'=>'grok-4.7'],
 
+    // Optional. Store real bridge settings in the ignored config.local.php.
+    'master_bridge' => ['token_sha256' => '', 'viewer_email' => ''],
+
     'app_name' => 'Fluence',
     'timezone' => 'Asia/Karachi',
 

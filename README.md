@@ -221,3 +221,7 @@ Creator grid cards start with collapsed **Numbers**, **Destination goals**, **Pa
 Task links open the selected month’s tracker and expand the matching phase and ancestor tasks. Clicking a summary never navigates away, while creator names and Open tracker still open the creator directly. List view also includes the expandable Path. Test: `php tests/dashboard-path.php`; browser checks cover compact card height, nested expansion, month focus, 60% results, deep links, list interactions and mobile layout.
 
 Super Admins can use **Show saved key / Hide saved key** under **Account → Fluence AI assistant** to view the effective xAI API key. It is fetched only on an authenticated, CSRF-protected POST and is absent from the initial HTML. Hide clears the displayed field, and leaving the page/tab hides it too. The separate replacement-key input remains blank, so revealing a key does not change the save behavior. Admin and creator accounts cannot reveal it; responses are marked no-store.
+
+## Master Dashboard module
+
+The optional read-only `master-bridge.php` endpoint uses the role of an existing active Fluence Admin or Super Admin. In ignored `config.local.php`, set `master_bridge.viewer_email` to that user and `master_bridge.token_sha256` to the SHA-256 hex digest of a random 64-character hex token shared with the Master Dashboard. The credential permits read-only views and does not grant a browser login or return passwords or provider tokens.
